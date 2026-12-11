@@ -24,3 +24,7 @@ poster/
 # Windows
 desktop.ini
 Thumbs.db
+
+# Project videos for the submission
+!/demo.mp4
+!/simulation.mp4

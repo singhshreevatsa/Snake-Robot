@@ -15,6 +15,22 @@ means you can develop/preview the whole web UI on a laptop, or on the Pi
 before everything is wired, and then just plug hardware in -- no code
 changes needed to go from simulate to live.
 
+## Videos
+
+- **Robot demo:** [demo.mp4](demo.mp4)
+- **MuJoCo simulation:** [simulation.mp4](simulation.mp4)
+
+## Repository layout
+
+| Path | What it is |
+|------|------------|
+| `app.py`, `config.py`, `lifecycle.py`, `safe_io.py` | Control server that runs on the Pi |
+| `hardware/` | Gait engine, servo bus, camera and LED drivers |
+| `scservo_sdk/` | ST3215 servo SDK |
+| `templates/`, `static/` | Web control UI |
+| `calibrate.py`, `check_directions.py`, `doctor.py` | Setup and diagnostics tools |
+| `sim/` | MuJoCo physics simulation that runs the same gait code (see `sim/README.md`) |
+
 ## 1. What's assumed about your build
 
 - Raspberry Pi Zero 2 W, Raspberry Pi OS (Bullseye/Bookworm)
