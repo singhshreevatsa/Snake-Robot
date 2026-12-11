@@ -1,0 +1,6 @@
+mujoco>=3.2
+numpy
+Pillow
+imageio[ffmpeg]
+matplotlib
+Flask>=2.3

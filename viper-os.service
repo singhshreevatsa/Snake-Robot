@@ -1,0 +1,77 @@
+[Unit]
+Description=VIPER-OS snake robot control server
+After=network.target
+# Don't fight the shutdown sequence: stop this unit before the filesystems
+# start going read-only, so torque is off the servos well before anything
+# is being unmounted.
+Before=shutdown.target
+Conflicts=shutdown.target
+
+# Don't restart-loop forever into a hardware fault: five failures in two
+# minutes and it stays down, which is a state you can actually diagnose
+# (and which stops the SD card being hammered by a boot loop).
+# These belong in [Unit], not [Service] -- systemd moved them, and in
+# [Service] they are silently ignored on current releases.
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=notify
+NotifyAccess=main
+
+# Runs as root -- required for the WS2812 eye LEDs (DMA/PWM access).
+#
+# Because it is root, packages installed with a plain `pip3 install --user`
+# or `pip3 install --break-system-packages` as the `pi` user are INVISIBLE
+# here: they live in /home/pi/.local, which root's interpreter does not
+# read. The symptom is the app running perfectly by hand and coming up in
+# SIMULATE mode under systemd. Install with `sudo apt install python3-serial`
+# (or `sudo pip3 install ...`) so the packages are system-wide.
+User=root
+WorkingDirectory=/home/pi/snakecc
+ExecStart=/usr/bin/python3 /home/pi/snakecc/app.py
+
+# -- shutdown -------------------------------------------------------------
+# SIGTERM is caught in app.py; the process safes the servos in the signal
+# handler and then tears down under its own SHUTDOWN_GRACE_S deadline.
+# TimeoutStopSec must be comfortably larger than that so systemd never
+# SIGKILLs us mid-teardown -- a SIGKILL is a process that never got to
+# release torque.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+# Signal the main process only. The gait loop and HTTP threads are stopped
+# in order by app.py; letting systemd signal everything at once would kill
+# the loop out from under the teardown that depends on it.
+KillMode=mixed
+FinalKillSignal=SIGKILL
+
+# -- watchdog -------------------------------------------------------------
+# app.py pings this only while the control loop is genuinely ticking. A
+# wedged loop -- a hung serial read, a deadlock -- otherwise leaves a
+# process that still answers HTTP while the robot is frozen mid-stride.
+WatchdogSec=30
+Restart=always
+RestartSec=5
+
+# -- SD card protection ---------------------------------------------------
+# No .pyc files. A truncated .pyc from a brown-out mid-write is one of the
+# classic "my script suddenly got corrupted" failures: the source is
+# perfectly fine, but the cached bytecode next to it is garbage and the
+# import fails with something that looks nothing like the real problem.
+# Not writing them at all costs a few hundred ms of startup and removes
+# the failure mode entirely.
+Environment=PYTHONDONTWRITEBYTECODE=1
+# Unbuffered, so the last few log lines before a power cut actually made
+# it out instead of dying in a buffer -- those are the ones that tell you
+# what happened.
+Environment=PYTHONUNBUFFERED=1
+
+# The control loop should not be starved by the desktop or by apt.
+Nice=-5
+IOSchedulingClass=best-effort
+IOSchedulingPriority=2
+# Never the first thing the OOM killer reaches for.
+OOMScoreAdjust=-500
+
+[Install]
+WantedBy=multi-user.target

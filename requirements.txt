@@ -1,0 +1,25 @@
+# Core web server
+Flask>=2.3
+
+# Serial transport under the ST3215 SDK. The SDK does not declare it, but
+# scservo_sdk/port_handler.py does `import serial` at module scope -- so
+# without this the whole SDK fails to import and the bus silently drops
+# into SIMULATE mode.
+pyserial>=3.5
+
+# Flashlight LED (PWM dimming)
+gpiozero>=2.0
+RPi.GPIO>=0.7.1 ; platform_machine == "armv7l" or platform_machine == "aarch64"
+
+# Eye LEDs (WS2812 addressable strip). Needs to run as root.
+rpi_ws281x>=5.0.0
+
+# Camera placeholder frame generation (simulate mode) and general image handling
+Pillow>=10.0
+
+# --- NOT in this file, install separately -----------------------------
+# picamera2       -> comes from apt (system libcamera bindings), NOT pip:
+#                    sudo apt install -y python3-picamera2 --no-install-recommends
+# scservo_sdk /
+# STservo_sdk     -> the ST3215 servo SDK you already have installed.
+#                    servo_bus.py auto-detects either import name.

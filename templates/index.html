@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>viper &mdash; snake control</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<div class="shell">
+
+  <header class="bar">
+    <div class="mark">
+      <span class="logo">viper</span>
+      <span class="sep">/</span>
+      <span class="where">{{ joint_count }}-joint snake</span>
+    </div>
+    <div class="readouts" id="readouts">
+      <span class="rd" id="rd-link"><i></i>link<b>&mdash;</b></span>
+      <span class="rd" id="rd-mode"><i></i>state<b>&mdash;</b></span>
+      <span class="rd" id="rd-batt"><i></i>pack<b>&mdash;</b></span>
+    </div>
+  </header>
+
+  <main class="grid">
+
+    <!-- ============ column one ============ -->
+    <div class="col">
+
+      <section class="card cam">
+        <div class="frame" id="camera-frame">
+          <img id="feed" alt="camera feed" hidden>
+          <div class="frame-empty" id="camera-offline">no feed</div>
+          <div class="look" id="look-pad" title="Drag to look around" hidden>
+            <span class="look-dot" id="look-dot"></span>
+          </div>
+        </div>
+        <div class="cam-foot">
+          <span class="tag" id="camera-tag">640 &times; 480</span>
+          <div class="cam-ctl">
+            <button class="mini" id="btn-look-center" hidden>center</button>
+            <label class="toggle" title="Steer the camera with the first two servos">
+              <input type="checkbox" id="toggle-look">
+              <span class="slot"><span class="knob"></span></span>
+              <span>steer</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="toggle-camera">
+              <span class="slot"><span class="knob"></span></span>
+              <span>camera</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Drive</h2>
+        <p class="hint" id="drive-hint">stopped</p>
+
+        <div class="drive">
+          <div class="pad">
+            <button class="key up" id="btn-forward" title="Forward (W / &uarr;)">
+              <svg viewBox="0 0 24 24"><path d="M12 18V7M6.5 12.5L12 7l5.5 5.5"/></svg>
+            </button>
+            <button class="key left" id="btn-left" title="Steer left (A / &larr;)">
+              <svg viewBox="0 0 24 24"><path d="M18 12H7M12.5 6.5L7 12l5.5 5.5"/></svg>
+            </button>
+            <button class="key stop" id="btn-stop" title="Stop (Space)">
+              <svg viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="8" rx="1"/></svg>
+            </button>
+            <button class="key right" id="btn-right" title="Steer right (D / &rarr;)">
+              <svg viewBox="0 0 24 24"><path d="M6 12h11M11.5 6.5L17 12l-5.5 5.5"/></svg>
+            </button>
+            <button class="key down" id="btn-backward" title="Reverse (S / &darr;)">
+              <svg viewBox="0 0 24 24"><path d="M12 6v11M6.5 11.5L12 17l5.5-5.5"/></svg>
+            </button>
+          </div>
+
+          <div class="knobs">
+            <div class="row">
+              <label for="speed">Speed</label>
+              <input type="range" id="speed" min="10" max="200" value="50" step="5">
+              <output id="val-speed">0.50 Hz</output>
+            </div>
+            <div class="row">
+              <label for="amp-yaw">Yaw sweep</label>
+              <input type="range" id="amp-yaw" min="0" max="{{ limits.yaw }}" value="30" step="1">
+              <output id="val-amp-yaw">30&deg;</output>
+            </div>
+            <div class="row">
+              <label for="amp-pitch">Pitch lift</label>
+              <input type="range" id="amp-pitch" min="0" max="{{ limits.pitch }}" value="18" step="1">
+              <output id="val-amp-pitch">18&deg;</output>
+            </div>
+          </div>
+        </div>
+
+        <details class="more">
+          <summary>Wave parameters</summary>
+          <div class="knobs">
+            <div class="row">
+              <label for="lag">Phase lag</label>
+              <input type="range" id="lag" min="0" max="150" value="60" step="1">
+              <output id="val-lag">60&deg;</output>
+            </div>
+            <div class="row">
+              <label for="offset">Yaw&ndash;pitch offset</label>
+              <input type="range" id="offset" min="0" max="180" value="90" step="5">
+              <output id="val-offset">90&deg;</output>
+            </div>
+            <div class="row">
+              <label for="turnbias">Steering</label>
+              <input type="range" id="turnbias" min="0" max="40" value="18" step="1">
+              <output id="val-turnbias">18&deg;</output>
+            </div>
+          </div>
+          <p class="note">
+            Phase lag sets how many waves fit on the body &mdash; 0 makes every
+            joint move together, which is what turns the rolling gaits into a
+            single arc. The yaw&ndash;pitch offset is what separates sidewinding
+            (90&deg;) from a flat wave (0&deg;).
+          </p>
+        </details>
+      </section>
+
+    </div>
+
+    <!-- ============ column two ============ -->
+    <div class="col">
+
+      <section class="card">
+        <h2>Gait</h2>
+        <p class="hint">how the two wave planes are combined</p>
+        <ul class="gaits" id="gaits">
+          {% for g in gaits %}
+          <li>
+            <button class="gait" data-gait="{{ g.id }}" id="gait-{{ g.id }}">
+              <span class="gt-head">
+                <span class="gt-name">{{ g.name }}</span>
+                <span class="gt-axes">{{ g.axes }}</span>
+              </span>
+              <span class="gt-blurb">{{ g.blurb }}</span>
+            </button>
+          </li>
+          {% endfor %}
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2>Body</h2>
+        <p class="hint">commanded joint angles, live</p>
+
+        <div class="views">
+          <figure>
+            <figcaption>top &mdash; yaw</figcaption>
+            <svg class="trace" id="view-top" viewBox="0 0 360 90" preserveAspectRatio="none"></svg>
+          </figure>
+          <figure>
+            <figcaption>side &mdash; pitch</figcaption>
+            <svg class="trace" id="view-side" viewBox="0 0 360 90" preserveAspectRatio="none"></svg>
+          </figure>
+        </div>
+
+        <div class="joints" id="joints">
+          {% for axis in joint_axes %}
+          <div class="j {{ axis }}">
+            <span>J{{ loop.index }}</span>
+            <b id="chip-{{ loop.index0 }}">0&deg;</b>
+          </div>
+          {% endfor %}
+        </div>
+
+        <dl class="stats">
+          <div><dt>bus</dt><dd id="tele-bus">&mdash;</dd></div>
+          <div><dt>voltage</dt><dd id="tele-volt">&mdash;</dd></div>
+          <div><dt>servo temp</dt><dd id="tele-temp">&mdash;</dd></div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Lights</h2>
+        <div class="light">
+          <span class="lname">Flashlight</span>
+          <input type="range" class="tiny" id="flash-brightness" min="0" max="100" value="100">
+          <label class="toggle">
+            <input type="checkbox" id="toggle-flash">
+            <span class="slot"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="light">
+          <span class="lname">Eyes</span>
+          <input type="range" class="tiny" id="eye-brightness" min="0" max="100" value="60">
+          <label class="toggle">
+            <input type="checkbox" id="toggle-eyes">
+            <span class="slot"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="swatches" id="eye-swatches">
+          <button class="sw on" style="--c:#4dffa8" data-color="#4dffa8" title="green"></button>
+          <button class="sw" style="--c:#ffb020" data-color="#ffb020" title="amber"></button>
+          <button class="sw" style="--c:#ff3b3b" data-color="#ff3b3b" title="red"></button>
+          <button class="sw" style="--c:#39c9ff" data-color="#39c9ff" title="blue"></button>
+          <button class="sw" style="--c:#ffffff" data-color="#ffffff" title="white"></button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="tray">
+    <button class="btn" id="btn-home">Straighten</button>
+    <button class="btn" id="btn-pause">Stop</button>
+    <button class="btn kill" id="btn-estop">E&#8209;STOP</button>
+  </div>
+
+  <footer class="foot">
+    <span>local network only</span>
+    <span class="keys">W/S drive &middot; A/D steer &middot; Space stop</span>
+  </footer>
+</div>
+
+<script id="robot-config" type="application/json">{{ {"jointAxes": joint_axes, "jointCount": joint_count} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
