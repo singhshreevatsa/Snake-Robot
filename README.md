@@ -20,6 +20,16 @@ changes needed to go from simulate to live.
 - **Robot demo:** [demo.mp4](demo.mp4)
 - **MuJoCo simulation:** [simulation.mp4](simulation.mp4)
 
+## Photos
+
+**The robot**
+
+<img src="photos/snake-robot.jpeg" alt="12-joint snake robot on the floor" width="450">
+
+**Web control interface**
+
+<img src="photos/web-interface.png" alt="VIPER web control interface" width="700">
+
 ## Repository layout
 
 | Path | What it is |
